@@ -43,7 +43,9 @@ class BaseLLM:
         - decode the outputs with self.tokenizer.decode
 
         """
-        return self.batched_generate([prompt])[0]
+        inputs = self.tokenizer.encode(prompt, return_tensors="pt").to(self.device)
+        outputs = self.model.generate(inputs)
+        return self.tokenizer.decode(outputs[0])
 
     @overload
     def batched_generate(
@@ -105,7 +107,30 @@ class BaseLLM:
                 for r in self.batched_generate(prompts[idx : idx + micro_batch_size], num_return_sequences, temperature)
             ]
 
-        raise NotImplementedError()
+        self.tokenizer.padding_side="left"
+        inputs = self.tokenizer(prompts, padding=True, return_tensors="pt").to(self.device)
+        if temperature > 0:
+            do_sample = True
+        else:
+            do_sample = False
+        
+        if not num_return_sequences:
+            n = 1
+        else:
+            n = num_return_sequences
+
+        outputs = self.model.generate(input_ids=inputs["input_ids"], attention_mask=inputs["attention_mask"], max_new_tokens=50, 
+                do_sample=do_sample, num_return_sequences=n, eos_token_id=self.tokenizer.eos_token_id)
+
+        generated = outputs[:, len(inputs["input_ids"][0]) :]
+        decoded = self.tokenizer.batch_decode(generated)
+        res = []
+        if num_return_sequences is not None:
+            for i in range(0, len(prompts), num_return_sequences):
+                res.append(decoded[i:(i+1)*num_return_sequences])
+            return res
+        else:
+            return decoded
 
     def answer(self, *questions) -> list[float]:
         """
