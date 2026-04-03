@@ -97,7 +97,7 @@ class BaseLLM:
         # Preventing OOM
         # Depending on your GPU batched generation will use a lot of memory.
         # If you run out of memory, try to reduce the micro_batch_size.
-        micro_batch_size = 12
+        micro_batch_size = 32
         if len(prompts) > micro_batch_size:
             return [
                 r
@@ -123,7 +123,7 @@ class BaseLLM:
                 do_sample=do_sample, num_return_sequences=n, eos_token_id=self.tokenizer.eos_token_id)
 
         generated = outputs[:, len(inputs["input_ids"][0]) :]
-        decoded = self.tokenizer.batch_decode(generated)
+        decoded = self.tokenizer.batch_decode(generated, skip_special_tokens=True)
         res = []
         if num_return_sequences is not None:
             for i in range(len(prompts)):
