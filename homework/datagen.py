@@ -11,6 +11,8 @@ def generate_dataset(output_json: str, oversample: int = 10, temperature: float 
     generated = cot.batched_generate(train_data_qs, oversample, temperature)
     with open("data/raw_generations.json", "w") as f:
         json.dump(generated, f)
+    # with open("data/raw_generations.json", "r") as f:
+    #     generated = json.load(f)
 
     correct_data = []
     for i in range(len(train_data_ans)):

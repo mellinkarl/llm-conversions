@@ -126,8 +126,8 @@ class BaseLLM:
         decoded = self.tokenizer.batch_decode(generated)
         res = []
         if num_return_sequences is not None:
-            for i in range(0, len(prompts), num_return_sequences):
-                res.append(decoded[i:(i+1)*num_return_sequences])
+            for i in range(len(prompts)):
+                res.append(decoded[i*num_return_sequences:(i+1)*num_return_sequences])
             return res
         else:
             return decoded
