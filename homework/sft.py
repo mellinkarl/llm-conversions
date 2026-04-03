@@ -49,7 +49,11 @@ def format_example(prompt: str, answer: str) -> dict[str, str]:
     """
     Construct a question / answer pair. Consider rounding the answer to make it easier for the LLM.
     """
-    raise NotImplementedError()
+    example = {
+        "question": prompt,
+        "answer": f"<answer>{round(answer)}</answer>"
+    }
+    return example
 
 
 class TokenizedDataset:
@@ -78,8 +82,45 @@ def train_model(
     output_dir: str,
     **kwargs,
 ):
-    raise NotImplementedError()
-    test_model(output_dir)
+    from peft import LoraConfig, get_peft_model
+    # Pulled from here, adjusted with recommended settings:
+    # https://huggingface.co/docs/peft/task_guides/lora_based_methods#peft-configuration-and-model
+    config = LoraConfig(
+        r=8,
+        lora_alpha=40,
+        target_modules="all-linear",
+        bias="none",
+        task_type="CAUSAL_LM"
+    )
+    base_model = BaseLLM()
+    model = get_peft_model(base_model.model, config)
+    model.enable_input_require_grads()
+
+    from transformers import TrainingArguments, Trainer
+    args = TrainingArguments(
+        gradient_checkpointing=True,
+        learning_rate=0.001,
+        output_dir=output_dir,
+        logging_dir=output_dir,
+        report_to="tensorboard",
+        num_train_epochs=5,
+        per_device_train_batch_size=32
+    )
+    tokenized_data = TokenizedDataset(
+        base_model.tokenizer,
+        Dataset("train"),
+        format_example
+    )
+    trainer = Trainer(
+        model=model,
+        args=args,
+        train_dataset=tokenized_data
+    )
+    trainer.train()
+    # It's actually trainer.save_model, not trainer.save:
+    # https://huggingface.co/docs/transformers/main_classes/trainer#transformers.Trainer.save_model
+    trainer.save_model("homework/sft_model")
+    test_model("homework/sft_model")
 
 
 def test_model(ckpt_path: str):
